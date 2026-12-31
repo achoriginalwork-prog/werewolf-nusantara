@@ -196,9 +196,17 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
     sound.voiceLang = rules.narratorLang;
     setRules((r) => ({ ...r, narratorVoice: true }));
     if (rules.narratorLang === 'en') {
-      sound.speak('Welcome to Werewolf. Night has fallen. Everyone, close your eyes.');
+      sound.speak(
+        'Welcome to Werewolf. Night has fallen. Everyone, close your eyes.',
+        undefined,
+        'test_voice'
+      );
     } else {
-      sound.speak('Selamat datang di permainan Werewolf. Malam telah tiba, semua warga tutup mata.');
+      sound.speak(
+        'Selamat datang di permainan Werewolf. Malam telah tiba, semua pemain tutup mata.',
+        undefined,
+        'test_voice'
+      );
     }
   };
 
@@ -281,8 +289,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           className={`setup-tab ${activeTab === 'rules' ? 'active' : ''}`}
           onClick={() => setActiveTab('rules')}
         >
-          <Settings2 size={16} />
-          <span>3. Custom Rules</span>
+          <Settings2 size={15} />
+          <span>3. Pengaturan</span>
         </button>
       </div>
 

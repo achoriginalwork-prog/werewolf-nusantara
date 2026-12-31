@@ -41,6 +41,8 @@ interface NightWakeTask {
   title: string;
   wakeSpeech: string;
   sleepSpeech: string;
+  wakeVoiceKey: string;
+  sleepVoiceKey: string;
   actorIds: string[];
   isDoppelInsomniac?: boolean;
 }
@@ -103,6 +105,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         title: 'Doppelgänger',
         wakeSpeech: getWakeLine('on_doppelganger'),
         sleepSpeech: getSleepLine('on_doppelganger'),
+        wakeVoiceKey: 'on_doppelganger_wake',
+        sleepVoiceKey: 'on_doppelganger_sleep',
         actorIds: initialPlayers
           .filter((p) => p.initialRole === 'on_doppelganger')
           .map((p) => p.id),
@@ -116,6 +120,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         title: 'Kawanan Werewolf',
         wakeSpeech: getWakeLine('on_werewolf'),
         sleepSpeech: getSleepLine('on_werewolf'),
+        wakeVoiceKey: 'on_werewolf_wake',
+        sleepVoiceKey: 'on_werewolf_sleep',
         actorIds: initialPlayers
           .filter((p) => p.initialRole === 'on_werewolf' || p.initialRole === 'on_mystic_wolf')
           .map((p) => p.id),
@@ -129,6 +135,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         title: 'Mystic Wolf',
         wakeSpeech: getWakeLine('on_mystic_wolf'),
         sleepSpeech: getSleepLine('on_mystic_wolf'),
+        wakeVoiceKey: 'on_mystic_wolf_wake',
+        sleepVoiceKey: 'on_mystic_wolf_sleep',
         actorIds: initialPlayers
           .filter((p) => p.initialRole === 'on_mystic_wolf')
           .map((p) => p.id),
@@ -142,6 +150,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         title: 'Minion',
         wakeSpeech: getWakeLine('on_minion'),
         sleepSpeech: getSleepLine('on_minion'),
+        wakeVoiceKey: 'on_minion_wake',
+        sleepVoiceKey: 'on_minion_sleep',
         actorIds: initialPlayers.filter((p) => p.initialRole === 'on_minion').map((p) => p.id),
       });
     }
@@ -153,6 +163,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         title: 'Mason',
         wakeSpeech: getWakeLine('on_mason'),
         sleepSpeech: getSleepLine('on_mason'),
+        wakeVoiceKey: 'on_mason_wake',
+        sleepVoiceKey: 'on_mason_sleep',
         actorIds: initialPlayers.filter((p) => p.initialRole === 'on_mason').map((p) => p.id),
       });
     }
@@ -175,6 +187,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
           title: ROLES[rid].name,
           wakeSpeech: getWakeLine(rid),
           sleepSpeech: getSleepLine(rid),
+          wakeVoiceKey: `${rid}_wake`,
+          sleepVoiceKey: `${rid}_sleep`,
           actorIds: initialPlayers.filter((p) => p.initialRole === rid).map((p) => p.id),
         });
       }
@@ -191,6 +205,8 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
         sleepSpeech: isEn
           ? 'Doppelganger Insomniac, close your eyes.'
           : 'Doppelganger Insomniac, tutup mata kembali.',
+        wakeVoiceKey: 'doppel_insomniac_wake',
+        sleepVoiceKey: 'doppel_insomniac_sleep',
         actorIds: [],
         isDoppelInsomniac: true,
       });
@@ -274,14 +290,17 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
               setPhase('night_step');
             }
           }, 1200);
-        }
+        },
+        'night_intro'
       );
     } else if (phase === 'night_closing') {
       sound.playMorningBell();
       sound.speak(
         isEn
           ? 'Daybreak has arrived! Everyone, open your eyes and begin your discussion!'
-          : 'Fajar telah menyingsing! Semua pemain, silakan buka mata dan mulai berdiskusi!'
+          : 'Fajar telah menyingsing! Semua pemain, silakan buka mata dan mulai berdiskusi!',
+        undefined,
+        'morning_awake'
       );
       const t = setTimeout(() => {
         setPhase('day_discuss');
@@ -306,14 +325,18 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
 
     const actors = getEffectiveActors(currentTask);
 
-    sound.speak(currentTask.wakeSpeech, () => {
-      if (actors.length === 0) {
-        setFakeCountdown(rules.nightFakeWaitSeconds);
-        setStepStage('fake_wait');
-      } else {
-        setStepStage('acting');
-      }
-    });
+    sound.speak(
+      currentTask.wakeSpeech,
+      () => {
+        if (actors.length === 0) {
+          setFakeCountdown(rules.nightFakeWaitSeconds);
+          setStepStage('fake_wait');
+        } else {
+          setStepStage('acting');
+        }
+      },
+      currentTask.wakeVoiceKey
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, taskIdx]);
 
@@ -337,15 +360,19 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
     setStepStage('sleeping');
     setActionUnlocked(false);
     setFeedbackMessage(null);
-    sound.speak(currentTask.sleepSpeech, () => {
-      setTimeout(() => {
-        if (taskIdx + 1 < baseTasks.length) {
-          setTaskIdx((i) => i + 1);
-        } else {
-          setPhase('night_closing');
-        }
-      }, 1300);
-    });
+    sound.speak(
+      currentTask.sleepSpeech,
+      () => {
+        setTimeout(() => {
+          if (taskIdx + 1 < baseTasks.length) {
+            setTaskIdx((i) => i + 1);
+          } else {
+            setPhase('night_closing');
+          }
+        }, 1300);
+      },
+      currentTask.sleepVoiceKey
+    );
   };
 
   const completeIndividualActor = (totalActors: number) => {
@@ -371,13 +398,19 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
       sound.speak(
         isEn
           ? 'Time is up! Choose a player to execute!'
-          : 'Waktu diskusi telah habis! Pilih pemain untuk dieksekusi.'
+          : 'Waktu diskusi telah habis! Pilih pemain untuk dieksekusi.',
+        undefined,
+        'time_up'
       );
       setTimerRunning(false);
       return;
     }
     if (timeLeft === 60) {
-      sound.speak(isEn ? 'One minute remaining!' : 'Waktu diskusi tersisa satu menit.');
+      sound.speak(
+        isEn ? 'One minute remaining!' : 'Waktu diskusi tersisa satu menit.',
+        undefined,
+        'one_minute'
+      );
     } else if (timeLeft <= 10) {
       sound.playTick(true);
     }

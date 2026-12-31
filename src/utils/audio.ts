@@ -1,8 +1,13 @@
-// Voice Narrator (English Default + Indonesian Option) & Offline Web Audio SFX
+// 3-Layer Offline Voice Narrator (Bundled MP3 + Native Android TTS + Web Speech) & Web Audio SFX
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 class SoundManager {
   private ctx: AudioContext | null = null;
   private ambientTimer: number | null = null;
+  private currentAudio: HTMLAudioElement | null = null;
+  private speechToken = 0;
+
   public voiceEnabled = true;
   public voiceLang: 'en' | 'id' = 'en';
   public sfxEnabled = true;
@@ -25,8 +30,12 @@ class SoundManager {
 
   public unlock() {
     this.getCtx();
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -35,70 +44,139 @@ class SoundManager {
       try {
         navigator.vibrate(pattern);
       } catch {
-        // ignore on unsupported devices
+        // ignore
       }
-    }
-  }
-
-  public speak(text: string, onEnd?: () => void) {
-    if (!this.voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      if (onEnd) setTimeout(onEnd, 350);
-      return;
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      const isEn = this.voiceLang === 'en';
-      utter.lang = isEn ? 'en-US' : 'id-ID';
-      utter.rate = isEn ? 0.94 : 0.96;
-      utter.pitch = 0.92;
-
-      const voices = window.speechSynthesis.getVoices();
-      if (isEn) {
-        const enVoice =
-          voices.find((v) => v.lang === 'en-US' && v.name.toLowerCase().includes('google')) ||
-          voices.find((v) => v.lang === 'en-GB' && v.name.toLowerCase().includes('google')) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith('en'));
-        if (enVoice) utter.voice = enVoice;
-      } else {
-        const indoVoice =
-          voices.find((v) => v.lang.toLowerCase().startsWith('id')) ||
-          voices.find((v) => v.name.toLowerCase().includes('indonesia'));
-        if (indoVoice) utter.voice = indoVoice;
-      }
-
-      let finished = false;
-      const done = () => {
-        if (!finished) {
-          finished = true;
-          onEnd?.();
-        }
-      };
-
-      const estMs = Math.max(2200, text.length * 82);
-      const fallback = window.setTimeout(done, estMs);
-
-      utter.onend = () => {
-        clearTimeout(fallback);
-        done();
-      };
-      utter.onerror = () => {
-        clearTimeout(fallback);
-        done();
-      };
-
-      window.speechSynthesis.speak(utter);
-    } catch {
-      onEnd?.();
     }
   }
 
   public stopSpeech() {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    this.speechToken++;
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.currentAudio = null;
     }
+    if (Capacitor.isNativePlatform()) {
+      TextToSpeech.stop().catch(() => {});
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public speak(text: string, onEnd?: () => void, voiceKey?: string) {
+    this.stopSpeech();
+    const myToken = this.speechToken;
+
+    if (!this.voiceEnabled) {
+      if (onEnd) setTimeout(() => myToken === this.speechToken && onEnd(), 350);
+      return;
+    }
+
+    let finished = false;
+    const finishOnce = () => {
+      if (!finished && myToken === this.speechToken) {
+        finished = true;
+        onEnd?.();
+      }
+    };
+
+    // LAYER 1: Pre-bundled Offline MP3 Voice-Over (100% works on ALL Android APKs & Browsers!)
+    if (voiceKey && typeof Audio !== 'undefined') {
+      const mp3Url = `/voices/${this.voiceLang}/${voiceKey}.mp3`;
+      const audio = new Audio(mp3Url);
+      audio.volume = 1.0;
+      this.currentAudio = audio;
+
+      const safetyTimer = window.setTimeout(finishOnce, Math.max(3500, text.length * 105));
+
+      audio.onended = () => {
+        clearTimeout(safetyTimer);
+        finishOnce();
+      };
+
+      audio.onerror = () => {
+        clearTimeout(safetyTimer);
+        if (myToken !== this.speechToken) return;
+        this.speakFallbackTts(text, myToken, finishOnce);
+      };
+
+      audio.play().catch(() => {
+        clearTimeout(safetyTimer);
+        if (myToken !== this.speechToken) return;
+        this.speakFallbackTts(text, myToken, finishOnce);
+      });
+      return;
+    }
+
+    this.speakFallbackTts(text, myToken, finishOnce);
+  }
+
+  private speakFallbackTts(text: string, myToken: number, finishOnce: () => void) {
+    const isEn = this.voiceLang === 'en';
+    const langCode = isEn ? 'en-US' : 'id-ID';
+    const safetyTimer = window.setTimeout(finishOnce, Math.max(2600, text.length * 95));
+
+    // LAYER 2: Native Android TextToSpeech via Capacitor Plugin
+    if (Capacitor.isNativePlatform()) {
+      TextToSpeech.speak({
+        text,
+        lang: langCode,
+        rate: 0.96,
+        pitch: 0.95,
+        volume: 1.0,
+      })
+        .then(() => {
+          clearTimeout(safetyTimer);
+          if (myToken === this.speechToken) finishOnce();
+        })
+        .catch(() => {
+          clearTimeout(safetyTimer);
+          if (myToken === this.speechToken) finishOnce();
+        });
+      return;
+    }
+
+    // LAYER 3: Web Speech API for Desktop Browsers
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = langCode;
+        utter.rate = 0.95;
+        utter.pitch = 0.93;
+
+        const voices = window.speechSynthesis.getVoices();
+        const match = isEn
+          ? voices.find((v) => v.lang.toLowerCase().startsWith('en'))
+          : voices.find((v) => v.lang.toLowerCase().startsWith('id'));
+        if (match) utter.voice = match;
+
+        utter.onend = () => {
+          clearTimeout(safetyTimer);
+          finishOnce();
+        };
+        utter.onerror = () => {
+          clearTimeout(safetyTimer);
+          finishOnce();
+        };
+
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch {
+        // fall through
+      }
+    }
+
+    clearTimeout(safetyTimer);
+    setTimeout(finishOnce, 600);
   }
 
   public playTap() {

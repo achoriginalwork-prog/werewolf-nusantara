@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'Werewolf Nusantara — 1 Malam & Klasik',
         short_name: 'Werewolf ID',
         description:
-          'Permainan Werewolf Mode 1 Malam & Klasik dengan Narator Suara Bahasa Indonesia untuk 1 HP Bersama.',
+          'Permainan Werewolf Mode 1 Malam & Klasik dengan Voice Narrator untuk 1 HP Bersama.',
         theme_color: '#090b14',
         background_color: '#090b14',
         display: 'standalone',
@@ -28,7 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,mp3}'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
   ],

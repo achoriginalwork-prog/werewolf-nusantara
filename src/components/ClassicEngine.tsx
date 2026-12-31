@@ -42,6 +42,8 @@ interface ClassicNightTask {
   title: string;
   wakeSpeech: string;
   sleepSpeech: string;
+  wakeVoiceKey: string;
+  sleepVoiceKey: string;
 }
 
 export const ClassicEngine: React.FC<ClassicEngineProps> = ({
@@ -137,6 +139,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Cupid',
         wakeSpeech: getWakeLine('cl_cupid'),
         sleepSpeech: getSleepLine('cl_cupid'),
+        wakeVoiceKey: 'cl_cupid_wake',
+        sleepVoiceKey: 'cl_cupid_sleep',
       });
     }
     if (has('cl_doctor')) {
@@ -146,6 +150,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Doctor / Guard',
         wakeSpeech: getWakeLine('cl_doctor'),
         sleepSpeech: getSleepLine('cl_doctor'),
+        wakeVoiceKey: 'cl_doctor_wake',
+        sleepVoiceKey: 'cl_doctor_sleep',
       });
     }
     if (has('cl_werewolf') || has('cl_wolf_cub')) {
@@ -155,6 +161,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Kawanan Werewolf',
         wakeSpeech: getWakeLine('cl_werewolf'),
         sleepSpeech: getSleepLine('cl_werewolf'),
+        wakeVoiceKey: 'cl_werewolf_wake',
+        sleepVoiceKey: 'cl_werewolf_sleep',
       });
     }
     if (has('cl_sorcerer')) {
@@ -164,6 +172,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Sorcerer',
         wakeSpeech: getWakeLine('cl_sorcerer'),
         sleepSpeech: getSleepLine('cl_sorcerer'),
+        wakeVoiceKey: 'cl_sorcerer_wake',
+        sleepVoiceKey: 'cl_sorcerer_sleep',
       });
     }
     if (has('cl_seer')) {
@@ -173,6 +183,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Seer',
         wakeSpeech: getWakeLine('cl_seer'),
         sleepSpeech: getSleepLine('cl_seer'),
+        wakeVoiceKey: 'cl_seer_wake',
+        sleepVoiceKey: 'cl_seer_sleep',
       });
     }
     if (has('cl_witch')) {
@@ -182,6 +194,8 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
         title: 'Witch',
         wakeSpeech: getWakeLine('cl_witch'),
         sleepSpeech: getSleepLine('cl_witch'),
+        wakeVoiceKey: 'cl_witch_wake',
+        sleepVoiceKey: 'cl_witch_sleep',
       });
     }
     return list;
@@ -332,14 +346,15 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
     sound.playNightHowl();
     sound.speak(
       isEn
-        ? `Night ${dayNumber} has fallen. Everyone, close your eyes.`
-        : `Malam ke-${dayNumber} tiba. Semua pemain harap menutup mata.`,
+        ? `Night has fallen. Everyone, close your eyes.`
+        : `Malam telah tiba. Semua pemain harap menutup mata.`,
       () => {
         setTimeout(() => {
           setTaskIdx(0);
           setPhase('night_step');
         }, 1000);
-      }
+      },
+      'night_intro'
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, dayNumber]);
@@ -355,15 +370,18 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
 
     const actors = getAliveActorsForTask(currentTask);
 
-    sound.speak(currentTask.wakeSpeech, () => {
-      if (actors.length === 0) {
-        // Semua pemilik peran ini sudah gugur: tetap jalankan waktu tunggu agar tidak bocor!
-        setFakeCountdown(Math.min(rules.nightFakeWaitSeconds, 8));
-        setStepStage('fake_wait');
-      } else {
-        setStepStage('acting');
-      }
-    });
+    sound.speak(
+      currentTask.wakeSpeech,
+      () => {
+        if (actors.length === 0) {
+          setFakeCountdown(Math.min(rules.nightFakeWaitSeconds, 8));
+          setStepStage('fake_wait');
+        } else {
+          setStepStage('acting');
+        }
+      },
+      currentTask.wakeVoiceKey
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, taskIdx]);
 
@@ -385,15 +403,19 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
     setActionUnlocked(false);
     setFeedbackMsg(null);
 
-    sound.speak(currentTask.sleepSpeech, () => {
-      setTimeout(() => {
-        if (taskIdx + 1 < nightTasks.length) {
-          setTaskIdx((i) => i + 1);
-        } else {
-          resolveMorning();
-        }
-      }, 1200);
-    });
+    sound.speak(
+      currentTask.sleepSpeech,
+      () => {
+        setTimeout(() => {
+          if (taskIdx + 1 < nightTasks.length) {
+            setTaskIdx((i) => i + 1);
+          } else {
+            resolveMorning();
+          }
+        }, 1200);
+      },
+      currentTask.sleepVoiceKey
+    );
   };
 
   // Resolusi Pagi Hari setelah semua panggilan malam selesai
@@ -434,11 +456,13 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
     sound.speak(
       isEn
         ? newsLines.length > 0
-          ? `Morning of Day ${dayNumber} has arrived. Everyone, open your eyes. Someone did not survive the night.`
-          : `Morning of Day ${dayNumber} has arrived. Everyone, open your eyes. No one died last night.`
+          ? `Morning has arrived. Everyone, open your eyes. Someone did not survive last night.`
+          : `Morning has arrived. Everyone, open your eyes. No one died last night.`
         : newsLines.length > 0
-        ? `Pagi hari ke-${dayNumber} telah tiba. Semua pemain buka mata. Ada korban yang gugur semalam.`
-        : `Pagi hari ke-${dayNumber} telah tiba. Semua pemain buka mata. Semalam tidak ada korban jiwa.`
+        ? `Pagi telah tiba. Semua pemain buka mata. Ada korban yang gugur semalam.`
+        : `Pagi telah tiba. Semua pemain buka mata. Semalam tidak ada korban jiwa.`,
+      undefined,
+      newsLines.length > 0 ? 'morning_death' : 'morning_safe'
     );
 
     if (newHunters.length > 0) {
@@ -465,16 +489,26 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
       sound.vibrate([100, 50, 100]);
       sound.speak(
         isEn
-          ? 'Time is up! Everyone, prepare to vote!'
-          : 'Waktu diskusi habis! Saatnya melakukan voting eksekusi.'
+          ? 'Time is up! Choose a player to execute!'
+          : 'Waktu diskusi habis! Saatnya melakukan voting eksekusi.',
+        undefined,
+        'time_up'
       );
       setTimerRunning(false);
       return;
     }
-    if (timeLeft <= 10) sound.playTick(true);
+    if (timeLeft === 60) {
+      sound.speak(
+        isEn ? 'One minute remaining!' : 'Waktu diskusi tersisa satu menit.',
+        undefined,
+        'one_minute'
+      );
+    } else if (timeLeft <= 10) {
+      sound.playTick(true);
+    }
     const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
     return () => clearTimeout(t);
-  }, [phase, timerRunning, timeLeft]);
+  }, [phase, timerRunning, timeLeft, isEn]);
 
   const alivePlayers = players.filter((p) => p.alive);
   const deadPlayers = players.filter((p) => !p.alive);
