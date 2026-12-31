@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Werewolf Nusantara</string>
+    <string name="title_activity_main">Werewolf Nusantara</string>
+    <string name="package_name">com.nusantara.werewolf</string>
+    <string name="custom_url_scheme">com.nusantara.werewolf</string>
+</resources>
