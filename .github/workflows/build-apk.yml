@@ -54,10 +54,9 @@ jobs:
 
       - name: Accept Android SDK Licenses & Build Signed Release APK
         working-directory: android
-        env:
-          APP_VERSION_CODE: ${{ 100 + github.run_number }}
-          APP_VERSION_NAME: "1.0.${{ github.run_number }}"
         run: |
+          export APP_VERSION_CODE=$((100 + ${{ github.run_number }}))
+          export APP_VERSION_NAME="1.0.${{ github.run_number }}"
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
@@ -81,7 +80,7 @@ jobs:
           body: |
             📱 **File APK Siap Install / Update untuk Android**
             - Download **`Werewolf-Nusantara-Latest.apk`** di bawah ini langsung dari HP Android-mu.
-            - Sudah menggunakan *Persistent Signing Key* + versi otomatis (`versionCode ${{ 100 + github.run_number }}`), sehingga kalau kamu sudah meng-install versi sebelumnya, cukup install menimpa versi lama tanpa kehilangan daftar pemain!
+            - Sudah menggunakan *Persistent Signing Key* + versi otomatis (`v1.0.${{ github.run_number }}`), sehingga kalau kamu sudah meng-install versi sebelumnya, cukup install menimpa versi lama tanpa kehilangan daftar pemain!
           files: |
             Werewolf-Nusantara-Latest.apk
             Werewolf-Nusantara-v1.0.${{ github.run_number }}.apk
