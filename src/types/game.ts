@@ -57,6 +57,8 @@ export interface Player {
   name: string;
   initialRole: RoleId;
   currentRole: RoleId;
+  roleCopyIndex?: number; // 1, 2, ... bila ada 2+ kartu peran aksi yang sama di Mode 1 Malam
+  roleCopyTotal?: number;
   doppelMimicRole?: RoleId; // khusus Doppelganger di 1 Malam
   alive: boolean;
   isLover?: boolean;
@@ -67,6 +69,8 @@ export interface CenterCard {
   label: string;
   initialRole: RoleId;
   currentRole: RoleId;
+  roleCopyIndex?: number;
+  roleCopyTotal?: number;
 }
 
 export interface CustomRules {

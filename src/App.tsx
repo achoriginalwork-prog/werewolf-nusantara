@@ -6,6 +6,7 @@ import { RulesModal } from './components/RulesModal';
 import { RoleRevealPhase } from './components/RoleRevealPhase';
 import { OneNightEngine } from './components/OneNightEngine';
 import { ClassicEngine } from './components/ClassicEngine';
+import { OpeningSplash } from './components/OpeningSplash';
 import { sound } from './utils/audio';
 
 type AppStage = 'setup' | 'reveal' | 'playing';
@@ -28,6 +29,18 @@ const DEFAULT_ROLE_COUNTS: Record<string, number> = {
   cl_doctor: 1,
   cl_villager: 2,
 };
+
+const NUMBERED_ONE_NIGHT_ROLES: ReadonlySet<RoleId> = new Set<RoleId>([
+  'on_doppelganger',
+  'on_mystic_wolf',
+  'on_seer',
+  'on_apprentice_seer',
+  'on_robber',
+  'on_witch',
+  'on_troublemaker',
+  'on_drunk',
+  'on_insomniac',
+]);
 
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -85,6 +98,7 @@ export function balanceCountsForMode(
 }
 
 export function App() {
+  const [showOpening, setShowOpening] = useState(true);
   const [mode, setMode] = useState<GameMode>('one_night');
   const [stage, setStage] = useState<AppStage>('setup');
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -157,11 +171,17 @@ export function App() {
     sound.stopSpeech();
     sound.stopNightMasking();
 
-    const pool: RoleId[] = [];
+    const pool: { roleId: RoleId; roleCopyIndex?: number; roleCopyTotal?: number }[] = [];
     ROLE_LIST_BY_MODE[mode].forEach((role) => {
       const cnt = roleCounts[role.id] || 0;
+      const shouldNumber =
+        mode === 'one_night' && cnt >= 2 && NUMBERED_ONE_NIGHT_ROLES.has(role.id);
       for (let i = 0; i < cnt; i++) {
-        pool.push(role.id);
+        pool.push({
+          roleId: role.id,
+          roleCopyIndex: shouldNumber ? i + 1 : undefined,
+          roleCopyTotal: shouldNumber ? cnt : undefined,
+        });
       }
     });
 
@@ -172,8 +192,10 @@ export function App() {
       return {
         id: `p_${idx}_${Date.now()}`,
         name: name.trim() || `Pemain ${idx + 1}`,
-        initialRole: assigned,
-        currentRole: assigned,
+        initialRole: assigned.roleId,
+        currentRole: assigned.roleId,
+        roleCopyIndex: assigned.roleCopyIndex,
+        roleCopyTotal: assigned.roleCopyTotal,
         alive: true,
       };
     });
@@ -181,14 +203,16 @@ export function App() {
     const centerLabels = ['Tengah Kiri', 'Tengah', 'Tengah Kanan', 'Tengah #4', 'Tengah #5'];
     const newCenters: CenterCard[] =
       mode === 'one_night' && rules.centerCardCount > 0
-        ? shuffled.slice(playerNames.length).map((rid, cIdx) => ({
+        ? shuffled.slice(playerNames.length).map((card, cIdx) => ({
             index: cIdx,
             label:
               rules.centerCardCount === 3
                 ? centerLabels[cIdx]
                 : `Kartu Tengah #${cIdx + 1}`,
-            initialRole: rid,
-            currentRole: rid,
+            initialRole: card.roleId,
+            currentRole: card.roleId,
+            roleCopyIndex: card.roleCopyIndex,
+            roleCopyTotal: card.roleCopyTotal,
           }))
         : [];
 
@@ -205,6 +229,8 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {showOpening && <OpeningSplash onComplete={() => setShowOpening(false)} />}
+
       {stage === 'setup' && (
         <SetupScreen
           mode={mode}

@@ -33,6 +33,7 @@ type ClassicPhase =
   | 'hunter_revenge'
   | 'day_discuss'
   | 'voting'
+  | 'spill_role'
   | 'vote_report'
   | 'game_over';
 
@@ -103,12 +104,20 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
-  // Diskusi & Voting
+  // Diskusi & Voting Tap Kartu + Konfirmasi + Spill Peran
   const [timeLeft, setTimeLeft] = useState(rules.discussionMinutes * 60);
   const [timerRunning, setTimerRunning] = useState(true);
-  const [votes, setVotes] = useState<Record<string, string>>({}); // voterId -> targetId or 'SKIP'
-  const [votePassIdx, setVotePassIdx] = useState(0);
-  const [voteShield, setVoteShield] = useState(true);
+  const [confirmCandidate, setConfirmCandidate] = useState<Player | null>(null);
+  const [confirmSkipVote, setConfirmSkipVote] = useState(false);
+  const [spilledPlayer, setSpilledPlayer] = useState<Player | null>(null);
+  const [spilledCause, setSpilledCause] = useState<'vote' | 'hunter'>('vote');
+  const [spillExtraNotes, setSpillExtraNotes] = useState<string[]>([]);
+  const [spillWinner, setSpillWinner] = useState<{
+    team: 'village' | 'werewolf' | 'tanner' | 'lovers';
+    title: string;
+    reason: string;
+  } | null>(null);
+  const [spilledPlayerIds, setSpilledPlayerIds] = useState<string[]>([]);
 
   const playersRef = useRef(players);
   playersRef.current = players;
@@ -968,60 +977,109 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
     );
   }
 
+  const executeClassicCandidate = (victim: Player, cause: 'vote' | 'hunter') => {
+    sound.playTap();
+    sound.vibrate([60, 40, 90]);
+
+    const shooter = cause === 'hunter' ? players.find((p) => p.id === pendingHunterIds[0]) : null;
+    const causeLabel =
+      cause === 'hunter'
+        ? `ditembak oleh Hunter (${shooter?.name || 'Hunter'})`
+        : 'dieksekusi warga';
+
+    const { updatedPlayers, newsLines, newHunters, cubDied } = applyDeaths(
+      [victim.id],
+      causeLabel,
+      players
+    );
+
+    if (cubDied) setWolfCubRageQueued(true);
+    if (cause === 'hunter') {
+      addLog(shooter?.name || 'Hunter', 'cl_hunter', `Menembak ${victim.name}`);
+    } else {
+      addLog('Warga Desa', victim.currentRole, `Mengeksekusi ${victim.name} lewat voting siang`);
+    }
+
+    setPlayers(updatedPlayers);
+    setConfirmCandidate(null);
+    setSpilledPlayer({ ...victim, alive: false });
+    setSpilledCause(cause);
+    setSpilledPlayerIds((prev) => (prev.includes(victim.id) ? prev : [...prev, victim.id]));
+    setSpillExtraNotes(newsLines.slice(1));
+
+    const remainingHunters =
+      cause === 'hunter' ? [...pendingHunterIds.slice(1), ...newHunters] : newHunters;
+    if (cause === 'vote') {
+      setAfterHunterNextPhase('next_night');
+    }
+    setPendingHunterIds(remainingHunters);
+
+    if (cause === 'vote' && victim.currentRole === 'cl_tanner') {
+      setSpillWinner({
+        team: 'tanner',
+        title: '🃏 TANNER MENANG SENDIRIAN!',
+        reason: `${victim.name} adalah TANNER! Karena warga mengeksekusinya di siang hari, permainan langsung tamat dan ${victim.name} menang!`,
+      });
+    } else if (remainingHunters.length === 0) {
+      setSpillWinner(evaluateWinCondition(updatedPlayers));
+    } else {
+      setSpillWinner(null);
+    }
+
+    setPhase('spill_role');
+  };
+
   // TEMBAKAN TERAKHIR HUNTER
   if (phase === 'hunter_revenge') {
     const hunterId = pendingHunterIds[0];
     const hunter = players.find((p) => p.id === hunterId);
     return (
-      <div className="phase-fullscreen center-content">
-        <div className="report-card">
-          <div className="report-icon">🏹</div>
-          <h2>Tembakan Terakhir Hunter!</h2>
-          <p>
-            <strong>{hunter?.name}</strong> adalah Hunter yang baru saja gugur! Pilih 1 pemain masih
-            hidup untuk ditembak mati bersamamu:
+      <div className="screen-container">
+        <section className="panel-card">
+          <h2>🏹 Tembakan Terakhir {hunter?.name || 'Hunter'}!</h2>
+          <p className="muted-text">
+            Tap 1 kartu pemain yang masih hidup untuk ikut ditembak mati bersama Hunter:
           </p>
-          <div className="target-grid">
+          <div className="vote-cards-grid">
             {alivePlayers.map((target) => (
               <button
                 key={target.id}
-                className="target-btn"
+                className="player-vote-card alive"
                 onClick={() => {
                   sound.playTap();
-                  sound.vibrate([50, 30, 70]);
-                  const { updatedPlayers, newsLines, newHunters, cubDied } = applyDeaths(
-                    [target.id],
-                    `ditembak oleh Hunter (${hunter?.name})`,
-                    players
-                  );
-                  if (cubDied) setWolfCubRageQueued(true);
-                  addLog(hunter?.name || 'Hunter', 'cl_hunter', `Menembak ${target.name}`);
-                  setPlayers(updatedPlayers);
-                  const remainingHunters = [...pendingHunterIds.slice(1), ...newHunters];
-                  setPendingHunterIds(remainingHunters);
-                  setAnnouncements(newsLines);
-
-                  if (remainingHunters.length > 0) {
-                    // Masih ada Hunter berantai
-                    return;
-                  }
-                  const win = evaluateWinCondition(updatedPlayers);
-                  if (win) {
-                    sound.playVictory();
-                    setWinnerInfo(win);
-                    setPhase('game_over');
-                  } else if (afterHunterNextPhase === 'day_discuss') {
-                    setPhase('morning_report');
-                  } else {
-                    setPhase('vote_report');
-                  }
+                  setConfirmCandidate(target);
                 }}
               >
-                🎯 {target.name}
+                <div className="pvc-mystery">🎯</div>
+                <strong className="pvc-name">{target.name}</strong>
+                <span className="pvc-tap-hint">Tap untuk Tembak</span>
               </button>
             ))}
           </div>
-        </div>
+        </section>
+
+        {confirmCandidate && (
+          <div className="modal-backdrop center-modal" onClick={() => setConfirmCandidate(null)}>
+            <div className="confirm-kill-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="confirm-skull">🏹</div>
+              <h3>Konfirmasi Tembakan Hunter</h3>
+              <p>
+                Benar mau menembak <strong>{confirmCandidate.name}</strong>?
+              </p>
+              <div className="confirm-btn-row">
+                <button className="secondary-btn" onClick={() => setConfirmCandidate(null)}>
+                  Tidak, Batal
+                </button>
+                <button
+                  className="confirm-yes-btn"
+                  onClick={() => executeClassicCandidate(confirmCandidate, 'hunter')}
+                >
+                  Ya, Tembak!
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1072,14 +1130,17 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
             <>
               <h4 className="sub-heading-dead">💀 Telah Gugur ({deadPlayers.length})</h4>
               <div className="player-badges-wrap">
-                {deadPlayers.map((p) => (
-                  <span key={p.id} className="seat-chip dead">
-                    {p.name}{' '}
-                    {rules.revealRoleOnDeath
-                      ? `(${ROLES[p.currentRole].emoji} ${ROLES[p.currentRole].shortName})`
-                      : ''}
-                  </span>
-                ))}
+                {deadPlayers.map((p) => {
+                  const showRole = rules.revealRoleOnDeath || spilledPlayerIds.includes(p.id);
+                  return (
+                    <span key={p.id} className="seat-chip dead">
+                      {p.name}{' '}
+                      {showRole
+                        ? `(${ROLES[p.currentRole].emoji} ${ROLES[p.currentRole].shortName})`
+                        : ''}
+                    </span>
+                  );
+                })}
               </div>
             </>
           )}
@@ -1092,14 +1153,13 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
               sound.stopSpeech();
               sound.playTap();
               setTimerRunning(false);
-              setVotes({});
-              setVotePassIdx(0);
-              setVoteShield(true);
+              setConfirmCandidate(null);
+              setConfirmSkipVote(false);
               setPhase('voting');
             }}
           >
             <Vote size={20} />
-            <span>MULAI VOTING EKSEKUSI HARI KE-{dayNumber}</span>
+            <span>PILIH KARTU PEMAIN UNTUK DIEKSEKUSI</span>
           </button>
         </div>
       </div>
@@ -1107,204 +1167,273 @@ export const ClassicEngine: React.FC<ClassicEngineProps> = ({
   }
 
   // ==========================================
-  // VOTING EKSEKUSI SIANG MODE KLASIK
+  // VOTING TAP KARTU + KONFIRMASI YA/TIDAK (SAMA DENGAN MODE 1 MALAM)
   // ==========================================
-  const finalizeClassicVotes = (finalVotes: Record<string, string>) => {
-    const tally: Record<string, number> = { SKIP: 0 };
-    alivePlayers.forEach((p) => (tally[p.id] = 0));
-
-    alivePlayers.forEach((voter) => {
-      const choice = finalVotes[voter.id] || 'SKIP';
-      const weight = voter.currentRole === 'cl_mayor' ? 2 : 1;
-      if (tally[choice] !== undefined) {
-        tally[choice] += weight;
-      }
-    });
-
-    const candidateScores = alivePlayers.map((p) => ({ id: p.id, score: tally[p.id] }));
-    const maxCandidateScore = Math.max(0, ...candidateScores.map((c) => c.score));
-
-    if (maxCandidateScore === 0 || tally['SKIP'] > maxCandidateScore) {
-      setAnnouncements(['⚖️ Mayoritas memilih Abstain/Skip. Tidak ada eksekusi siang ini!']);
-      setPendingHunterIds([]);
-      setPhase('vote_report');
-      return;
-    }
-
-    const topIds = candidateScores
-      .filter((c) => c.score === maxCandidateScore)
-      .map((c) => c.id);
-
-    if (topIds.length > 1 && !rules.classicTieKillsAll) {
-      const tiedNames = topIds
-        .map((id) => alivePlayers.find((x) => x.id === id)?.name)
-        .join(' & ');
-      setAnnouncements([
-        `⚖️ Suara SERI tertinggi (${maxCandidateScore} suara) antara ${tiedNames}! Tidak ada yang dieksekusi siang ini.`,
-      ]);
-      setPendingHunterIds([]);
-      setPhase('vote_report');
-      return;
-    }
-
-    // Cek apakah Tanner termasuk yang dieksekusi!
-    const executedTanner = topIds
-      .map((id) => alivePlayers.find((x) => x.id === id)!)
-      .find((p) => p.currentRole === 'cl_tanner');
-
-    const { updatedPlayers, newsLines, newHunters, cubDied } = applyDeaths(
-      topIds,
-      `dieksekusi warga (${maxCandidateScore} suara)`,
-      players
-    );
-    if (cubDied) setWolfCubRageQueued(true);
-    setPlayers(updatedPlayers);
-
-    if (executedTanner) {
-      sound.playVictory();
-      setWinnerInfo({
-        team: 'tanner',
-        title: '🃏 TANNER MENANG SENDIRIAN!',
-        reason: `${executedTanner.name} berhasil memancing warga desa untuk mengeksekusinya di siang hari!`,
-      });
-      setPhase('game_over');
-      return;
-    }
-
-    setAnnouncements(newsLines);
-    if (newHunters.length > 0) {
-      setPendingHunterIds(newHunters);
-      setAfterHunterNextPhase('next_night');
-    } else {
-      setPendingHunterIds([]);
-      const win = evaluateWinCondition(updatedPlayers);
-      if (win) {
-        sound.playVictory();
-        setWinnerInfo(win);
-        setPhase('game_over');
-        return;
-      }
-    }
-    setPhase('vote_report');
-  };
-
   if (phase === 'voting') {
-    if (rules.votingMethod === 'secret_pass') {
-      const voter = alivePlayers[votePassIdx];
-      return (
-        <div className="phase-fullscreen">
-          <div className="top-progress-bar">
-            <span>
-              Voting Hari ke-{dayNumber} ({votePassIdx + 1} / {alivePlayers.length})
-            </span>
-          </div>
-
-          <div className="pass-card-wrapper">
-            {voteShield ? (
-              <div className="pass-shield-card">
-                <div className="shield-icon">🗳️</div>
-                <p className="pass-label">Oper HP ke:</p>
-                <h2 className="player-spotlight">{voter.name}</h2>
-                <button
-                  className="reveal-btn"
-                  onClick={() => {
-                    sound.playTap();
-                    setVoteShield(false);
-                  }}
-                >
-                  Buka Surat Suara
-                </button>
-              </div>
-            ) : (
-              <div className="vote-ballot-card">
-                <h3>
-                  {voter.name}, pilih tersangka untuk dieksekusi:
-                  {voter.currentRole === 'cl_mayor' && (
-                    <small className="mayor-note"> (🎖️ Suara Mayor dihitung 2!)</small>
-                  )}
-                </h3>
-                <div className="target-grid">
-                  {alivePlayers
-                    .filter((p) => p.id !== voter.id)
-                    .map((target) => (
-                      <button
-                        key={target.id}
-                        className="target-btn"
-                        onClick={() => {
-                          sound.playTap();
-                          const next = { ...votes, [voter.id]: target.id };
-                          setVotes(next);
-                          if (votePassIdx + 1 < alivePlayers.length) {
-                            setVotePassIdx((i) => i + 1);
-                            setVoteShield(true);
-                          } else {
-                            finalizeClassicVotes(next);
-                          }
-                        }}
-                      >
-                        👉 {target.name}
-                      </button>
-                    ))}
-                  <button
-                    className="target-btn skip"
-                    onClick={() => {
-                      sound.playTap();
-                      const next = { ...votes, [voter.id]: 'SKIP' };
-                      setVotes(next);
-                      if (votePassIdx + 1 < alivePlayers.length) {
-                        setVotePassIdx((i) => i + 1);
-                        setVoteShield(true);
-                      } else {
-                        finalizeClassicVotes(next);
-                      }
-                    }}
-                  >
-                    🏳️ Abstain / Lewati Eksekusi
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    // Group Voting Mode Klasik
-    const allVoted = alivePlayers.every((p) => Boolean(votes[p.id]));
     return (
       <div className="screen-container">
         <section className="panel-card">
-          <h2>👉 Voting Bersama Hari ke-{dayNumber}</h2>
-          <div className="group-vote-rows">
-            {alivePlayers.map((voter) => (
-              <div key={voter.id} className="group-vote-row">
-                <strong>{voter.name}:</strong>
-                <select
-                  value={votes[voter.id] || ''}
-                  onChange={(e) => setVotes({ ...votes, [voter.id]: e.target.value })}
-                >
-                  <option value="">-- Pilih --</option>
-                  <option value="SKIP">🏳️ Abstain / Skip</option>
-                  {alivePlayers
-                    .filter((t) => t.id !== voter.id)
-                    .map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            ))}
+          <div className="panel-head">
+            <div>
+              <h2>🗳️ Voting Hari ke-{dayNumber}: Tap Kartu Tersangka!</h2>
+              <p className="muted-text">
+                Ketuk kartu pemain yang sepakat kalian voting mati untuk membuka perannya:
+              </p>
+            </div>
+            <button
+              className="small-btn"
+              onClick={() => {
+                sound.playTap();
+                setPhase('day_discuss');
+              }}
+            >
+              ← Diskusi
+            </button>
           </div>
+
+          <div className="vote-cards-grid">
+            {players.map((p, idx) => {
+              const roleDef = ROLES[p.currentRole];
+              if (!p.alive) {
+                const showRole = rules.revealRoleOnDeath || spilledPlayerIds.includes(p.id);
+                return (
+                  <div key={p.id} className="player-vote-card eliminated">
+                    <span className="pvc-num">#{idx + 1}</span>
+                    <div className="pvc-emoji">{showRole ? roleDef.emoji : '💀'}</div>
+                    <strong className="pvc-name">{p.name}</strong>
+                    <span
+                      className="pvc-role-revealed"
+                      style={{ color: showRole ? roleDef.color : '#94a3b8' }}
+                    >
+                      {showRole ? `💀 ${roleDef.shortName}` : '💀 Gugur'}
+                    </span>
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={p.id}
+                  className="player-vote-card alive"
+                  onClick={() => {
+                    sound.playTap();
+                    setConfirmCandidate(p);
+                  }}
+                >
+                  <span className="pvc-num">#{idx + 1}</span>
+                  <div className="pvc-mystery">🂠</div>
+                  <strong className="pvc-name">{p.name}</strong>
+                  <span className="pvc-tap-hint">Tap untuk Eksekusi</span>
+                </button>
+              );
+            })}
+          </div>
+
           <button
-            className="start-game-btn danger"
-            disabled={!allVoted}
-            onClick={() => finalizeClassicVotes(votes)}
+            className="secondary-btn full"
+            onClick={() => {
+              sound.playTap();
+              setConfirmSkipVote(true);
+            }}
           >
-            <Skull size={20} />
-            <span>EKSEKUSI HASIL VOTING</span>
+            🏳️ Tidak Ada Eksekusi (Lewati ke Malam ke-{dayNumber + 1})
           </button>
         </section>
+
+        {/* MODAL KONFIRMASI: YA / TIDAK */}
+        {confirmCandidate && (
+          <div className="modal-backdrop center-modal" onClick={() => setConfirmCandidate(null)}>
+            <div className="confirm-kill-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="confirm-skull">⚰️</div>
+              <h3>Konfirmasi Eksekusi</h3>
+              <p>
+                Benar mau membunuh <strong>{confirmCandidate.name}</strong>?
+              </p>
+              <div className="confirm-btn-row">
+                <button
+                  className="secondary-btn"
+                  onClick={() => {
+                    sound.playTap();
+                    setConfirmCandidate(null);
+                  }}
+                >
+                  Tidak, Batal
+                </button>
+                <button
+                  className="confirm-yes-btn"
+                  onClick={() => executeClassicCandidate(confirmCandidate, 'vote')}
+                >
+                  <Skull size={17} />
+                  <span>Ya, Bunuh!</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL KONFIRMASI LEWATI EKSEKUSI */}
+        {confirmSkipVote && (
+          <div className="modal-backdrop center-modal" onClick={() => setConfirmSkipVote(false)}>
+            <div className="confirm-kill-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="confirm-skull">🌙</div>
+              <h3>Lewati Eksekusi Hari Ini?</h3>
+              <p>
+                Tidak ada pemain yang dibunuh hari ini. Permainan akan langsung masuk ke{' '}
+                <strong>Malam ke-{dayNumber + 1}</strong>.
+              </p>
+              <div className="confirm-btn-row">
+                <button
+                  className="secondary-btn"
+                  onClick={() => {
+                    sound.playTap();
+                    setConfirmSkipVote(false);
+                  }}
+                >
+                  Tidak, Batal
+                </button>
+                <button
+                  className="primary-btn"
+                  onClick={() => {
+                    sound.playTap();
+                    setConfirmSkipVote(false);
+                    setAnnouncements(['⚖️ Warga sepakat tidak mengeksekusi siapa pun hari ini.']);
+                    setPendingHunterIds([]);
+                    setPhase('vote_report');
+                  }}
+                >
+                  Ya, Lanjut Malam
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==========================================
+  // LAYAR SPILL PERAN KORBAN YANG BARU DIEKSEKUSI
+  // ==========================================
+  if (phase === 'spill_role' && spilledPlayer) {
+    const revealedRole = ROLES[spilledPlayer.currentRole];
+
+    return (
+      <div className="phase-fullscreen center-content night-bg">
+        <div
+          className="spill-card"
+          style={{
+            borderColor: revealedRole.color,
+            boxShadow: `0 0 46px ${revealedRole.color}44`,
+          }}
+        >
+          <span className="spill-tag">
+            {spilledCause === 'hunter'
+              ? '🏹 KORBAN TEMBAKAN HUNTER'
+              : `⚖️ HASIL VOTING HARI KE-${dayNumber}`}
+          </span>
+
+          <h2 className="spill-victim-name">💀 {spilledPlayer.name} Mati!</h2>
+          <p className="muted-text">Peran {spilledPlayer.name} sebenarnya adalah:</p>
+
+          <div className="spill-role-box" style={{ borderColor: `${revealedRole.color}88` }}>
+            <div className="secret-role-emoji">{revealedRole.emoji}</div>
+            <h1 style={{ color: revealedRole.color, margin: '4px 0' }}>{revealedRole.name}</h1>
+            <span
+              className={`team-badge ${
+                revealedRole.team === 'werewolf'
+                  ? 'badge-wolf'
+                  : revealedRole.team === 'tanner'
+                  ? 'badge-tanner'
+                  : 'badge-village'
+              }`}
+            >
+              {revealedRole.team === 'werewolf'
+                ? '🐺 Tim Werewolf'
+                : revealedRole.team === 'tanner'
+                ? '🃏 Tanner (Menang Bila Dibunuh!)'
+                : '🧑‍🌾 Tim Warga Desa'}
+            </span>
+          </div>
+
+          {spillExtraNotes.length > 0 && (
+            <div className="announcement-list">
+              {spillExtraNotes.map((line, i) => (
+                <div key={i} className="announcement-item">
+                  {line}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {spillWinner ? (
+            <>
+              <div className="spill-status-banner finish">{spillWinner.reason}</div>
+              <button
+                className="start-game-btn"
+                onClick={() => {
+                  sound.playVictory();
+                  setWinnerInfo(spillWinner);
+                  setPhase('game_over');
+                }}
+              >
+                <Trophy size={20} />
+                <span>LIHAT HASIL AKHIR PERMAINAN</span>
+              </button>
+            </>
+          ) : pendingHunterIds.length > 0 ? (
+            <>
+              <div className="hunter-alert">
+                🏹 <strong>Hunter</strong> gugur! Sebelum meninggalkan permainan, ia berhak menembak
+                1 pemain lain!
+              </div>
+              <button
+                className="start-game-btn danger"
+                onClick={() => {
+                  sound.playTap();
+                  setConfirmCandidate(null);
+                  setPhase('hunter_revenge');
+                }}
+              >
+                🎯 Pilih Target Tembakan Hunter
+              </button>
+            </>
+          ) : spilledCause === 'hunter' && afterHunterNextPhase === 'day_discuss' ? (
+            <>
+              <div className="spill-status-banner continue">
+                ☀️ Permainan berlanjut! Masih ada Werewolf yang bersembunyi di desa.
+              </div>
+              <button
+                className="start-game-btn"
+                onClick={() => {
+                  sound.playMorningBell();
+                  setTimeLeft(rules.discussionMinutes * 60);
+                  setTimerRunning(true);
+                  setPhase('day_discuss');
+                }}
+              >
+                <Sun size={19} />
+                <span>MULAI DISKUSI HARI KE-{dayNumber}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="spill-status-banner continue">
+                🌑 Permainan berlanjut! Masih ada Werewolf yang hidup di desa.
+              </div>
+              <button
+                className="start-game-btn"
+                onClick={() => {
+                  sound.playTap();
+                  setDayNumber((d) => d + 1);
+                  setPhase('night_intro');
+                }}
+              >
+                <Moon size={19} />
+                <span>LANJUT KE MALAM KE-{dayNumber + 1}</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
     );
   }

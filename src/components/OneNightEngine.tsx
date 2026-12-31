@@ -41,8 +41,8 @@ interface NightWakeTask {
   title: string;
   wakeSpeech: string;
   sleepSpeech: string;
-  wakeVoiceKey: string;
-  sleepVoiceKey: string;
+  wakeVoiceKey?: string;
+  sleepVoiceKey?: string;
   actorIds: string[];
   isDoppelInsomniac?: boolean;
 }
@@ -98,19 +98,57 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
     const list: NightWakeTask[] = [];
     const hasRoleInDeck = (rid: RoleId) => (deckRoleCounts[rid] || 0) > 0;
 
+    const buildNumberedSpeech = (template: string, roleLabel: string, copyNum: number) => {
+      const commaIdx = template.indexOf(',');
+      if (commaIdx > 0) {
+        return `${template.slice(0, commaIdx)} ${copyNum}${template.slice(commaIdx)}`;
+      }
+      return `${roleLabel} ${copyNum}, ${template}`;
+    };
+
+    const pushIndividualRoleTasks = (rid: RoleId, customBaseTitle?: string) => {
+      const cnt = deckRoleCounts[rid] || 0;
+      if (cnt <= 0) return;
+
+      const baseTitle = customBaseTitle || ROLES[rid].name;
+      const shortLabel = ROLES[rid].shortName;
+
+      if (cnt === 1) {
+        list.push({
+          key: rid === 'on_doppelganger' ? 'doppel' : rid === 'on_mystic_wolf' ? 'mystic_wolf' : rid,
+          roleId: rid,
+          title: baseTitle,
+          wakeSpeech: getWakeLine(rid),
+          sleepSpeech: getSleepLine(rid),
+          wakeVoiceKey: `${rid}_wake`,
+          sleepVoiceKey: `${rid}_sleep`,
+          actorIds: initialPlayers.filter((p) => p.initialRole === rid).map((p) => p.id),
+        });
+        return;
+      }
+
+      // Jika ada 2+ kartu untuk peran aksi yang sama: panggil satu per satu (mis. Robber 1, lalu Robber 2)
+      for (let copyNum = 1; copyNum <= cnt; copyNum++) {
+        const numberedTitle = `${shortLabel} ${copyNum}`;
+        const matchingPlayers = initialPlayers.filter(
+          (p) => p.initialRole === rid && p.roleCopyIndex === copyNum
+        );
+        list.push({
+          key: `${rid}_${copyNum}`,
+          roleId: rid,
+          title: numberedTitle,
+          wakeSpeech: buildNumberedSpeech(getWakeLine(rid), shortLabel, copyNum),
+          sleepSpeech: buildNumberedSpeech(getSleepLine(rid), shortLabel, copyNum),
+          // Kosongkan voiceKey agar Narator TTS melafalkan nomor urut ("Robber 1", "Robber 2", dst.)
+          wakeVoiceKey: undefined,
+          sleepVoiceKey: undefined,
+          actorIds: matchingPlayers.map((p) => p.id),
+        });
+      }
+    };
+
     if (hasRoleInDeck('on_doppelganger')) {
-      list.push({
-        key: 'doppel',
-        roleId: 'on_doppelganger',
-        title: 'Doppelgänger',
-        wakeSpeech: getWakeLine('on_doppelganger'),
-        sleepSpeech: getSleepLine('on_doppelganger'),
-        wakeVoiceKey: 'on_doppelganger_wake',
-        sleepVoiceKey: 'on_doppelganger_sleep',
-        actorIds: initialPlayers
-          .filter((p) => p.initialRole === 'on_doppelganger')
-          .map((p) => p.id),
-      });
+      pushIndividualRoleTasks('on_doppelganger', 'Doppelgänger');
     }
 
     if (hasRoleInDeck('on_werewolf') || hasRoleInDeck('on_mystic_wolf')) {
@@ -129,18 +167,7 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
     }
 
     if (hasRoleInDeck('on_mystic_wolf')) {
-      list.push({
-        key: 'mystic_wolf',
-        roleId: 'on_mystic_wolf',
-        title: 'Mystic Wolf',
-        wakeSpeech: getWakeLine('on_mystic_wolf'),
-        sleepSpeech: getSleepLine('on_mystic_wolf'),
-        wakeVoiceKey: 'on_mystic_wolf_wake',
-        sleepVoiceKey: 'on_mystic_wolf_sleep',
-        actorIds: initialPlayers
-          .filter((p) => p.initialRole === 'on_mystic_wolf')
-          .map((p) => p.id),
-      });
+      pushIndividualRoleTasks('on_mystic_wolf', 'Mystic Wolf');
     }
 
     if (hasRoleInDeck('on_minion')) {
@@ -180,18 +207,7 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
     ];
 
     orderedSingles.forEach((rid) => {
-      if (hasRoleInDeck(rid)) {
-        list.push({
-          key: rid,
-          roleId: rid,
-          title: ROLES[rid].name,
-          wakeSpeech: getWakeLine(rid),
-          sleepSpeech: getSleepLine(rid),
-          wakeVoiceKey: `${rid}_wake`,
-          sleepVoiceKey: `${rid}_sleep`,
-          actorIds: initialPlayers.filter((p) => p.initialRole === rid).map((p) => p.id),
-        });
-      }
+      pushIndividualRoleTasks(rid);
     });
 
     if (hasRoleInDeck('on_doppelganger') && hasRoleInDeck('on_insomniac')) {
@@ -1881,6 +1897,7 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
                 <div className="fp-cards">
                   <span className="mini-card">
                     {initR.emoji} {initR.shortName}
+                    {p.roleCopyIndex ? ` ${p.roleCopyIndex}` : ''}
                   </span>
                   <span className="arrow-swap">{swapped ? '🔀' : '→'}</span>
                   <span className="mini-card final" style={{ borderColor: finalR.color }}>

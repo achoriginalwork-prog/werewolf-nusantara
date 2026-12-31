@@ -144,7 +144,16 @@ export const RoleRevealPhase: React.FC<RoleRevealPhaseProps> = ({
           >
             <span className="card-owner-tag">Kartu Awal • {currentPlayer.name}</span>
             <div className="secret-role-emoji">{role.emoji}</div>
-            <h2 style={{ color: role.color }}>{role.name}</h2>
+            <h2 style={{ color: role.color }}>
+              {role.name}
+              {currentPlayer.roleCopyIndex ? ` ${currentPlayer.roleCopyIndex}` : ''}
+            </h2>
+            {currentPlayer.roleCopyIndex && (
+              <div className="copy-turn-badge">
+                🔔 Nomor Giliranmu: <strong>{role.shortName} {currentPlayer.roleCopyIndex}</strong> — Bangun hanya saat Narator memanggil{' '}
+                <strong>{role.shortName} {currentPlayer.roleCopyIndex}</strong>!
+              </div>
+            )}
             <span
               className={`team-badge ${
                 role.team === 'werewolf'

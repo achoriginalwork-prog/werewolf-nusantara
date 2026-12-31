@@ -7,10 +7,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'opening-poster.jpg'],
       manifest: {
-        name: 'Werewolf Nusantara — 1 Malam & Klasik',
-        short_name: 'Werewolf ID',
+        name: 'Awas Serigala! Auuu — 1 Malam & Klasik',
+        short_name: 'Awas Serigala!',
         description:
           'Permainan Werewolf Mode 1 Malam & Klasik dengan Voice Narrator untuk 1 HP Bersama.',
         theme_color: '#090b14',
@@ -20,15 +20,21 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: 'icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,mp3}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,ico,mp3,mp4}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

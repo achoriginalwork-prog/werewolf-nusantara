@@ -220,10 +220,12 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
       {/* HERO HEADER */}
       <header className="app-header">
         <div className="brand-row">
-          <div className="brand-logo">🐺</div>
+          <div className="brand-logo">
+            <img src="/icon-192.png" alt="Awas Serigala! Auuu" className="brand-logo-img" />
+          </div>
           <div>
-            <h1 className="brand-title">WEREWOLF NUSANTARA</h1>
-            <p className="brand-sub">1 HP Pass & Play • English Voice Narrator</p>
+            <h1 className="brand-title">AWAS SERIGALA! AUUU</h1>
+            <p className="brand-sub">1 HP Pass & Play • Voice Narrator</p>
           </div>
         </div>
         <button className="rules-trigger-btn" onClick={onOpenRules}>
@@ -626,26 +628,6 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 </button>
               </div>
             </div>
-
-            {mode === 'classic' && (
-              <div className="segmented-setting">
-                <strong>Metode Voting Eksekusi (Mode Klasik):</strong>
-                <div className="seg-buttons">
-                  <button
-                    className={rules.votingMethod === 'secret_pass' ? 'active' : ''}
-                    onClick={() => setRules({ ...rules, votingMethod: 'secret_pass' })}
-                  >
-                    📱 Oper HP Rahasia
-                  </button>
-                  <button
-                    className={rules.votingMethod === 'group_input' ? 'active' : ''}
-                    onClick={() => setRules({ ...rules, votingMethod: 'group_input' })}
-                  >
-                    👉 Tunjuk Bersama (1-2-3!)
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
           {mode === 'one_night' ? (
@@ -730,25 +712,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
               <label className="toggle-row">
                 <div>
-                  <strong>Buka Identitas Peran Saat Pemain Mati</strong>
-                  <p>Jika dimatikan, peran korban tetap misterius sampai akhir game</p>
+                  <strong>Buka Identitas Peran Saat Korban Malam Mati</strong>
+                  <p>Jika dimatikan, peran korban gigitan malam dirahasiakan sampai akhir game</p>
                 </div>
                 <input
                   type="checkbox"
                   checked={rules.revealRoleOnDeath}
                   onChange={(e) => setRules({ ...rules, revealRoleOnDeath: e.target.checked })}
-                />
-              </label>
-
-              <label className="toggle-row">
-                <div>
-                  <strong>Voting Seri Mengeksekusi Semua yang Seri</strong>
-                  <p>Default mati (jika seri di Mode Klasik, tidak ada eksekusi siang itu)</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={rules.classicTieKillsAll}
-                  onChange={(e) => setRules({ ...rules, classicTieKillsAll: e.target.checked })}
                 />
               </label>
             </div>

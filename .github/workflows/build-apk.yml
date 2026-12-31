@@ -63,24 +63,24 @@ jobs:
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../Werewolf-Nusantara-Latest.apk
-          cp app/build/outputs/apk/release/app-release.apk ../Werewolf-Nusantara-v1.0.${{ github.run_number }}.apk
+          cp app/build/outputs/apk/release/app-release.apk ../Awas-Serigala-Auuu-Latest.apk
+          cp app/build/outputs/apk/release/app-release.apk ../Awas-Serigala-Auuu-v1.0.${{ github.run_number }}.apk
 
       - name: Upload APK to Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Werewolf-Nusantara-Android-APK
-          path: Werewolf-Nusantara-v1.0.${{ github.run_number }}.apk
+          name: Awas-Serigala-Auuu-Android-APK
+          path: Awas-Serigala-Auuu-v1.0.${{ github.run_number }}.apk
 
       - name: Publish Direct-Download APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: "Werewolf Nusantara v1.0.${{ github.run_number }}"
+          name: "Awas Serigala! Auuu v1.0.${{ github.run_number }}"
           body: |
             📱 **File APK Siap Install / Update untuk Android**
-            - Download **`Werewolf-Nusantara-Latest.apk`** di bawah ini langsung dari HP Android-mu.
+            - Download **`Awas-Serigala-Auuu-Latest.apk`** di bawah ini langsung dari HP Android-mu.
             - Sudah menggunakan *Persistent Signing Key* + versi otomatis (`v1.0.${{ github.run_number }}`), sehingga kalau kamu sudah meng-install versi sebelumnya, cukup install menimpa versi lama tanpa kehilangan daftar pemain!
           files: |
-            Werewolf-Nusantara-Latest.apk
-            Werewolf-Nusantara-v1.0.${{ github.run_number }}.apk
+            Awas-Serigala-Auuu-Latest.apk
+            Awas-Serigala-Auuu-v1.0.${{ github.run_number }}.apk

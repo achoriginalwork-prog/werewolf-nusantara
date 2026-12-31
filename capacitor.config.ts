@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.nusantara.werewolf',
-  appName: 'Werewolf Nusantara',
+  appName: 'Awas Serigala! Auuu',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

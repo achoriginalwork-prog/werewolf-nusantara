@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Moon, Sun, ShieldAlert, Sparkles } from 'lucide-react';
 import type { GameMode } from '../types/game';
 import { ROLE_LIST_BY_MODE } from '../data/roles';
@@ -12,6 +12,14 @@ export const RulesModal: React.FC<RulesModalProps> = ({ initialMode = 'one_night
   const [tab, setTab] = useState<'guide_on' | 'guide_cl' | 'roles_on' | 'roles_cl'>(
     initialMode === 'one_night' ? 'guide_on' : 'guide_cl'
   );
+
+  useEffect(() => {
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = prevOverflow;
+    };
+  }, []);
 
   const teamLabel = (team: string) => {
     if (team === 'werewolf') return { text: 'Tim Werewolf', cls: 'badge-wolf' };
@@ -88,8 +96,11 @@ export const RulesModal: React.FC<RulesModalProps> = ({ initialMode = 'one_night
                 <p>
                   Taruh HP di tengah meja dan semua pemain menutup mata. <strong>Narator Suara</strong>{' '}
                   memanggil peran sesuai urutan bangun untuk mengintip atau menukar kartu. Jika
-                  suatu peran berada di Kartu Tengah, Narator <em>tetap memanggilnya</em> dengan
-                  hitungan waktu otomatis agar tidak bocor!
+                  ada <strong>2 pemain atau lebih</strong> pada satu peran aksi yang sama (misal 2
+                  Robber atau 2 Seer), masing-masing akan mendapat nomor urut (<strong>Robber 1</strong>,{' '}
+                  <strong>Robber 2</strong>, dst.) dan <strong>dipanggil satu per satu</strong> oleh
+                  Narator. Jika suatu peran berada di Kartu Tengah, Narator <em>tetap memanggilnya</em>{' '}
+                  dengan hitungan waktu otomatis agar tidak bocor!
                 </p>
               </div>
 
@@ -171,13 +182,27 @@ export const RulesModal: React.FC<RulesModalProps> = ({ initialMode = 'one_night
 
               <div className="rule-card">
                 <h4>
-                  <Sun size={16} /> 3. Pagi, Diskusi, & Voting Eksekusi
+                  <Sun size={16} /> 3. Pagi, Diskusi, Tap Kartu Eksekusi & Spill Peran
                 </h4>
                 <p>
                   Saat matahari terbit, diumumkan siapa warga yang gugur semalam. Pemain yang masih
-                  hidup berdiskusi dan melakukan voting untuk mengeksekusi 1 tersangka (atau memilih
-                  Abstain/Skip).
+                  hidup berdiskusi lalu masuk ke layar voting dengan tampilan <strong>semua kartu pemain</strong>:
                 </p>
+                <ul className="rule-list">
+                  <li>
+                    <strong>Tap kartu pemain</strong> yang disepakati untuk dieksekusi → muncul
+                    konfirmasi <strong>Ya / Tidak</strong>.
+                  </li>
+                  <li>
+                    Setelah dikonfirmasi, layar langsung <strong>menampilkan (Spill) peran asli</strong>{' '}
+                    pemain tersebut!
+                  </li>
+                  <li>
+                    Jika masih ada Werewolf dan warga belum habis, permainan berlanjut ke malam berikutnya
+                    (atau warga juga boleh memilih <strong>Lewati Eksekusi</strong> bila sepakat tidak
+                    membunuh siapa pun hari itu).
+                  </li>
+                </ul>
               </div>
 
               <div className="rule-card">
