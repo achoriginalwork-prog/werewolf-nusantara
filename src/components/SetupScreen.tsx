@@ -516,22 +516,22 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               <strong>Bahasa Suara Narator:</strong>
               <div className="seg-buttons">
                 <button
-                  className={rules.narratorLang === 'en' ? 'active' : ''}
-                  onClick={() => {
-                    sound.voiceLang = 'en';
-                    setRules({ ...rules, narratorLang: 'en' });
-                  }}
-                >
-                  🇬🇧 English Voice (Jernih)
-                </button>
-                <button
                   className={rules.narratorLang === 'id' ? 'active' : ''}
                   onClick={() => {
                     sound.voiceLang = 'id';
                     setRules({ ...rules, narratorLang: 'id' });
                   }}
                 >
-                  🇮🇩 Bahasa Indonesia
+                  🇮🇩 Bahasa Indonesia (Default)
+                </button>
+                <button
+                  className={rules.narratorLang === 'en' ? 'active' : ''}
+                  onClick={() => {
+                    sound.voiceLang = 'en';
+                    setRules({ ...rules, narratorLang: 'en' });
+                  }}
+                >
+                  🇬🇧 English Voice
                 </button>
               </div>
             </div>

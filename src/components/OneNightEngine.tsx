@@ -139,9 +139,9 @@ export const OneNightEngine: React.FC<OneNightEngineProps> = ({
           title: numberedTitle,
           wakeSpeech: buildNumberedSpeech(getWakeLine(rid), shortLabel, copyNum),
           sleepSpeech: buildNumberedSpeech(getSleepLine(rid), shortLabel, copyNum),
-          // Kosongkan voiceKey agar Narator TTS melafalkan nomor urut ("Robber 1", "Robber 2", dst.)
-          wakeVoiceKey: undefined,
-          sleepVoiceKey: undefined,
+          // Coba putar MP3 rekaman bernomor dulu (mis. on_robber_1_wake.mp3), otomatis fallback ke TTS bila belum ada
+          wakeVoiceKey: `${rid}_${copyNum}_wake`,
+          sleepVoiceKey: `${rid}_${copyNum}_sleep`,
           actorIds: matchingPlayers.map((p) => p.id),
         });
       }

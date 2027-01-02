@@ -2,7 +2,7 @@ import type { CustomRules, PresetConfig, RoleDefinition, RoleId } from '../types
 
 export const DEFAULT_CUSTOM_RULES: CustomRules = {
   narratorVoice: true,
-  narratorLang: 'en',
+  narratorLang: 'id',
   autoSyncRoles: true,
   soundEffects: true,
   ambientMaskingSound: true,

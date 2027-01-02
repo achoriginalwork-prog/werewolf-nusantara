@@ -9,7 +9,7 @@ class SoundManager {
   private speechToken = 0;
 
   public voiceEnabled = true;
-  public voiceLang: 'en' | 'id' = 'en';
+  public voiceLang: 'en' | 'id' = 'id';
   public sfxEnabled = true;
 
   private getCtx(): AudioContext | null {
@@ -96,7 +96,20 @@ class SoundManager {
       audio.volume = 1.0;
       this.currentAudio = audio;
 
-      const safetyTimer = window.setTimeout(finishOnce, Math.max(3500, text.length * 105));
+      let safetyTimer = window.setTimeout(
+        finishOnce,
+        Math.max(12000, text.length * 140)
+      );
+
+      audio.onloadedmetadata = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          clearTimeout(safetyTimer);
+          safetyTimer = window.setTimeout(
+            finishOnce,
+            Math.ceil(audio.duration * 1000) + 1500
+          );
+        }
+      };
 
       audio.onended = () => {
         clearTimeout(safetyTimer);

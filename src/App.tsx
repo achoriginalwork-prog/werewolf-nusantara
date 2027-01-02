@@ -13,6 +13,7 @@ type AppStage = 'setup' | 'reveal' | 'playing';
 
 const STORAGE_KEY_PLAYERS = 'ww_nusantara_players_v2';
 const STORAGE_KEY_RULES = 'ww_nusantara_rules_v2';
+const STORAGE_KEY_ID_VOICE_MIGRATION = 'ww_default_id_voice_v1';
 
 const DEFAULT_PLAYERS = ['Budi', 'Siti', 'Andi', 'Rina', 'Doni'];
 
@@ -119,8 +120,17 @@ export function App() {
   const [rules, setRules] = useState<CustomRules>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_RULES);
+      const migrated = localStorage.getItem(STORAGE_KEY_ID_VOICE_MIGRATION);
       if (saved) {
-        return { ...DEFAULT_CUSTOM_RULES, ...JSON.parse(saved) };
+        const parsed = { ...DEFAULT_CUSTOM_RULES, ...JSON.parse(saved) };
+        if (!migrated) {
+          parsed.narratorLang = 'id';
+          localStorage.setItem(STORAGE_KEY_ID_VOICE_MIGRATION, '1');
+        }
+        return parsed;
+      }
+      if (!migrated) {
+        localStorage.setItem(STORAGE_KEY_ID_VOICE_MIGRATION, '1');
       }
     } catch {
       // ignore
